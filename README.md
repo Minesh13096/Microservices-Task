@@ -1,68 +1,162 @@
 # Microservices-Task
 
-## Overview
-This document provides details on testing various services after running the `docker-compose` file. These services include User, Product, Order, and Gateway Services. Each service has its own endpoints for testing purposes.
+Containerized Node.js microservices application orchestrated with Docker and Docker Compose.
+
+## Architecture & Services
+
+Three Node.js (Express) microservices run on a shared Docker bridge network (`microservices-network`), allowing `gateway-service` to communicate with `user-service` and `product-service` using Docker Compose service names:
+
+| Service | Container Name | Port | Internal Endpoint | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| **User Service** | `user-service` | `3000` | `http://user-service:3000` | Serves user data (`/users`, `/health`) |
+| **Product Service** | `product-service` | `3001` | `http://product-service:3001` | Serves product data (`/products`, `/health`) |
+| **Gateway Service** | `gateway-service` | `3003` | `http://gateway-service:3003` | API Gateway proxying requests to backend services (`/api/users`, `/api/products`, `/health`) |
+
+## Project Structure
+
+```text
+Microservices-Task/
+├── Microservices/
+│   ├── user-service/
+│   │   ├── .dockerignore
+│   │   ├── Dockerfile
+│   │   ├── app.js
+│   │   └── package.json
+│   ├── product-service/
+│   │   ├── .dockerignore
+│   │   ├── Dockerfile
+│   │   ├── app.js
+│   │   └── package.json
+│   ├── gateway-service/
+│   │   ├── .dockerignore
+│   │   ├── Dockerfile
+│   │   ├── app.js
+│   │   └── package.json
+│   └── order-service/
+│       ├── app.js
+│       └── package.json
+├── screenshots/
+├── docker-compose.yml
+└── README.md
+```
 
 ---
 
-## Services and Endpoints
+## Setup Instructions
 
-### **User Service**
-- **Base URL:** `http://localhost:3000`
-- **Endpoints:**
-  - **List Users:**  
-    ```
-    curl http://localhost:3000/users
-    ```
-    Or open in your browser: [http://localhost:3000/users](http://localhost:3000/users)
+### Prerequisites
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) installed and running.
 
----
-
-### **Product Service**
-- **Base URL:** `http://localhost:3001`
-- **Endpoints:**
-  - **List Products:**  
-    ```
-    curl http://localhost:3001/products
-    ```
-    Or open in your browser: [http://localhost:3001/products](http://localhost:3001/products)
-
----
-
-### **Order Service**
-- **Base URL:** `http://localhost:3002`
-- **Endpoints:**
-  - **List Orders:**  
-    ```
-    curl http://localhost:3002/orders
-    ```
-    Or open in your browser: [http://localhost:3002/orders](http://localhost:3002/orders)
-
----
-
-### **Gateway Service**
-- **Base URL:** `http://localhost:3003/api`
-- **Endpoints:**
-  - **Users:**  
-    ```
-    curl http://localhost:3003/api/users
-    ```
-  - **Products:**  
-    ```
-    curl http://localhost:3003/api/products
-    ```
-  - **Orders:**  
-    ```
-    curl http://localhost:3003/api/orders
-    ```
-
----
-
-## Instructions
-1. Start all services using the `docker-compose` file:
+### Build and Start the Services
+1. Clone the repository and navigate into the project directory:
+   ```bash
+   git clone https://github.com/Minesh13096/Microservices-Task.git
+   cd Microservices-Task
    ```
-   docker-compose up
+2. Build the images and start all three services:
+   ```bash
+   docker compose up -d --build
    ```
-2. Once the services are running, use the above endpoints to verify the functionality.
+   *(If using legacy standalone Compose v1, use `docker-compose up -d --build`.)*
+3. Verify that all containers are running and healthy:
+   ```bash
+   docker compose ps
+   ```
+4. To stop and remove the containers and network:
+   ```bash
+   docker compose down
+   ```
 
-Happy testing!
+---
+
+## How to Test Each Service
+
+### 1. Health Checks
+```bash
+curl http://localhost:3000/health
+# {"status":"User Service is healthy"}
+
+curl http://localhost:3001/health
+# {"status":"Product Service is healthy"}
+
+curl http://localhost:3003/health
+# {"status":"Gateway Service is healthy"}
+```
+
+### 2. User Service (Port `3000`)
+- **Direct endpoint:**
+  ```bash
+  curl http://localhost:3000/users
+  ```
+  Expected output:
+  ```json
+  [{"id":1,"name":"John Doe"},{"id":2,"name":"Jane Smith"}]
+  ```
+- Or open in browser: `http://localhost:3000/users`
+
+### 3. Product Service (Port `3001`)
+- **Direct endpoint:**
+  ```bash
+  curl http://localhost:3001/products
+  ```
+  Expected output:
+  ```json
+  [{"id":1,"name":"Laptop","price":999},{"id":2,"name":"Phone","price":699}]
+  ```
+- Or open in browser: `http://localhost:3001/products`
+
+### 4. Gateway Service (Port `3003`)
+Tests inter-container communication over `microservices-network`:
+- **Users via Gateway:**
+  ```bash
+  curl http://localhost:3003/api/users
+  ```
+  Expected output:
+  ```json
+  [{"id":1,"name":"John Doe"},{"id":2,"name":"Jane Smith"}]
+  ```
+- **Products via Gateway:**
+  ```bash
+  curl http://localhost:3003/api/products
+  ```
+  Expected output:
+  ```json
+  [{"id":1,"name":"Laptop","price":999},{"id":2,"name":"Phone","price":699}]
+  ```
+
+---
+
+## Troubleshooting Tips
+
+- **Port already in use (`Bind for 0.0.0.0:3000 failed`):**
+  Ensure no local Node.js process or another container is using ports `3000`, `3001`, or `3003`. On Windows, check with `netstat -ano | findstr :3000` or stop conflicting containers via `docker ps`.
+- **Gateway returns `500 Error fetching users/products`:**
+  - Verify all containers are attached to the same network (`docker network inspect microservices-task_microservices-network`).
+  - Confirm the service names in `docker-compose.yml` (`user-service`, `product-service`) match the hostnames in `Microservices/gateway-service/app.js`.
+  - Check logs for details: `docker compose logs -f gateway-service`.
+- **Dependency or code changes not reflected:**
+  Rebuild images without cache:
+  ```bash
+  docker compose build --no-cache
+  docker compose up -d
+  ```
+- **Docker daemon not running:**
+  Ensure Docker Desktop is started and shows **Engine running** before executing `docker compose` commands.
+
+---
+
+## Docker Desktop Execution Screenshots
+
+> Save your Docker Desktop screenshots in the `screenshots/` directory with the filenames below (or update the paths) after capturing them from Docker Desktop.
+
+### All 3 Services Running (`docker-compose` stack)
+![Docker Desktop Containers](screenshots/docker-desktop-containers.png)
+
+### User Service Execution
+![User Service in Docker Desktop](screenshots/user-service.png)
+
+### Product Service Execution
+![Product Service in Docker Desktop](screenshots/product-service.png)
+
+### Gateway Service Execution
+![Gateway Service in Docker Desktop](screenshots/gateway-service.png)
