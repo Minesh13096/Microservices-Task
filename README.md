@@ -142,21 +142,29 @@ Tests inter-container communication over `microservices-network`:
   ```
 - **Docker daemon not running:**
   Ensure Docker Desktop is started and shows **Engine running** before executing `docker compose` commands.
+- **`Cannot GET /` when opening `http://localhost:3000` in a browser:**
+  Each microservice exposes specific routes rather than `/`. Use `/health`, `/users`, `/products`, `/api/users`, or `/api/products`.
 
 ---
 
-## Docker Desktop Execution Screenshots
+## Verification & Running Services Screenshots
 
-> Save your Docker Desktop screenshots in the `screenshots/` directory with the filenames below (or update the paths) after capturing them from Docker Desktop.
+### Container Status (`docker compose ps`)
+```text
+NAME              IMAGE                                COMMAND                  SERVICE           STATUS                    PORTS
+gateway-service   microservices-task-gateway-service   "docker-entrypoint.s…"   gateway-service   Up (healthy)              0.0.0.0:3003->3003/tcp
+product-service   microservices-task-product-service   "docker-entrypoint.s…"   product-service   Up (healthy)              0.0.0.0:3001->3001/tcp
+user-service      microservices-task-user-service      "docker-entrypoint.s…"   user-service      Up (healthy)              0.0.0.0:3000->3000/tcp
+```
 
-### All 3 Services Running (`docker-compose` stack)
-![Docker Desktop Containers](screenshots/docker-desktop-containers.png)
+### User Service (`http://localhost:3000/users`)
+![User Service Running](screenshots/user-service.png)
 
-### User Service Execution
-![User Service in Docker Desktop](screenshots/user-service.png)
+### Product Service (`http://localhost:3001/products`)
+![Product Service Running](screenshots/product-service.png)
 
-### Product Service Execution
-![Product Service in Docker Desktop](screenshots/product-service.png)
+### Gateway Service → Users (`http://localhost:3003/api/users`)
+![Gateway Service Users Endpoint](screenshots/gateway-service.png)
 
-### Gateway Service Execution
-![Gateway Service in Docker Desktop](screenshots/gateway-service.png)
+### Gateway Service → Products (`http://localhost:3003/api/products`)
+![Gateway Service Products Endpoint](screenshots/gateway-service-products.png)
